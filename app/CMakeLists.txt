@@ -4,6 +4,17 @@ project(carfish C CXX) # C needed so CMAKE_C_COMPILER drives openh264's NEON asm
 set(CMAKE_CXX_STANDARD 17) # protobuf >= 22 / abseil
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Release binaries must not carry protobuf's debug allocation hook. Without
+# NDEBUG, port.h compiles in the AllocateAtLeast() TLS indirection
+# (allocate_at_least_hook); on some SFOS runtimes that thread-local slot is
+# not nullptr at runtime, and the first repeated-field grow — e.g.
+# KeyBindingRequest when the head unit opens its Input channel — calls
+# through garbage and SIGSEGVs. Default to Release so -DNDEBUG is set; an
+# explicit -DCMAKE_BUILD_TYPE on the command line still wins.
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
 # Keep the build machine's paths (and with them its user name) out of the
 # binaries: __FILE__ in the generated protobuf code and in assertions would
 # otherwise carry the absolute source and build directories.
